@@ -7,6 +7,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const env = require('./config/env');
 const { getPrisma } = require('./config/db');
+const { createCache } = require('./config/cache');
 const { swaggerSpec } = require('./config/swagger');
 const { createMailer } = require('./config/mailer');
 const { errorHandler } = require('./middlewares/errorHandler');
@@ -26,12 +27,13 @@ const { createStaffService } = require('./modules/staff/staff.service');
 const { createStaffRouter } = require('./modules/staff/staff.routes');
 
 /**
- * Fábrica de la aplicación. Prisma y el mailer son inyectables para facilitar pruebas.
+ * Fábrica de la aplicación. Prisma, el mailer y el caché son inyectables para pruebas.
  */
-function createApp({ prisma: prismaClient, mailer } = {}) {
+function createApp({ prisma: prismaClient, mailer, cache: cacheClient } = {}) {
   const app = express();
   const prisma = prismaClient || getPrisma();
   const mail = mailer || createMailer();
+  const cache = cacheClient || createCache();
 
   app.disable('x-powered-by');
   app.use(
@@ -44,12 +46,12 @@ function createApp({ prisma: prismaClient, mailer } = {}) {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false }));
 
-  const authService = createAuthService({ prisma, mailer: mail });
-  const profileService = createProfileService({ prisma });
-  const patientService = createPatientService({ prisma });
-  const clinicalService = createClinicalService({ prisma });
-  const facilitiesService = createFacilitiesService({ prisma });
-  const staffService = createStaffService({ prisma });
+  const authService = createAuthService({ prisma, mailer: mail, cache });
+  const profileService = createProfileService({ prisma, cache });
+  const patientService = createPatientService({ prisma, cache });
+  const clinicalService = createClinicalService({ prisma, cache });
+  const facilitiesService = createFacilitiesService({ prisma, cache });
+  const staffService = createStaffService({ prisma, cache });
 
   app.get('/api/v1/health', (_req, res) => {
     res.status(200).json({

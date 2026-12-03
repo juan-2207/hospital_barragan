@@ -11,6 +11,11 @@ function numberFrom(value, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function positiveNumberFrom(value, fallback) {
+  const parsed = numberFrom(value, fallback);
+  return parsed > 0 ? parsed : fallback;
+}
+
 function booleanFrom(value, fallback = false) {
   if (value === undefined || value === '') return fallback;
   return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
@@ -44,6 +49,14 @@ const env = {
   security: {
     bcryptRounds: numberFrom(process.env.BCRYPT_ROUNDS, 12),
     defaultRoleName: process.env.DEFAULT_ROLE_NAME || 'Physician',
+  },
+
+  cache: {
+    enabled: booleanFrom(process.env.CACHE_ENABLED, true),
+    redisUrl: process.env.REDIS_URL || '',
+    defaultTtlSeconds: positiveNumberFrom(process.env.CACHE_TTL_DEFAULT, 60),
+    catalogTtlSeconds: positiveNumberFrom(process.env.CACHE_TTL_CATALOGS, 600),
+    bedsEnabled: booleanFrom(process.env.CACHE_BEDS_ENABLED, false),
   },
 
   mail: {

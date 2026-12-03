@@ -2,6 +2,8 @@
 
 const AppError = require('../../utils/AppError');
 const { toPlain } = require('../../utils/serializers');
+const env = require('../../config/env');
+const { buildListCacheKey, buildVersionedCacheKey } = require('../../config/cache');
 
 const OPEN = 'open';
 
@@ -86,8 +88,9 @@ function serializeDeathRecord(instance) {
 }
 
 class ClinicalService {
-  constructor({ prisma }) {
+  constructor({ prisma, cache }) {
     this.prisma = prisma;
+    this.cache = cache;
   }
 
   async assertMedicalRecordExists(id) {
@@ -100,32 +103,60 @@ class ClinicalService {
     if (!doctor) throw AppError.notFound('Médico no encontrado', 'DOCTOR_NOT_FOUND');
   }
 
-  async getEncounter(id) {
+  async loadEncounter(id) {
     const encounter = await this.prisma.encounter.findUnique({ where: { id: Number(id) } });
     if (!encounter) throw AppError.notFound('Atención no encontrada', 'ENCOUNTER_NOT_FOUND');
     return encounter;
   }
 
+  async getEncounter(id) {
+    const fetch = () => this.loadEncounter(id);
+    if (!this.cache) return fetch();
+    const key = await buildVersionedCacheKey(this.cache, 'encounters', Number(id));
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
+  }
+
+  async invalidateEncounter(id, includeSubresources = false) {
+    if (!this.cache) return;
+    const invalidations = [
+      this.cache.bumpVersion('encounters'),
+      this.cache.bumpVersion(`encounters:${Number(id)}`),
+    ];
+    if (includeSubresources) {
+      invalidations.push(
+        this.cache.bumpVersion(`encounters:${Number(id)}:diagnoses`),
+        this.cache.bumpVersion(`encounters:${Number(id)}:evolutions`),
+        this.cache.bumpVersion(`encounters:${Number(id)}:death-record`),
+      );
+    }
+    await Promise.all(invalidations);
+  }
+
   async listEncounters(query) {
-    const where = {};
-    if (query.status) where.status = query.status;
-    if (query.care_type) where.care_type = query.care_type;
-    if (query.medical_record_id) where.medical_record_id = Number(query.medical_record_id);
+    const fetch = async () => {
+      const where = {};
+      if (query.status) where.status = query.status;
+      if (query.care_type) where.care_type = query.care_type;
+      if (query.medical_record_id) where.medical_record_id = Number(query.medical_record_id);
 
-    const [rows, count] = await Promise.all([
-      this.prisma.encounter.findMany({
-        where,
-        take: query.limit,
-        skip: query.offset,
-        orderBy: { admission_date: 'desc' },
-      }),
-      this.prisma.encounter.count({ where }),
-    ]);
+      const [rows, count] = await Promise.all([
+        this.prisma.encounter.findMany({
+          where,
+          take: query.limit,
+          skip: query.offset,
+          orderBy: { admission_date: 'desc' },
+        }),
+        this.prisma.encounter.count({ where }),
+      ]);
 
-    return {
-      rows: rows.map(serializeEncounter),
-      meta: { limit: query.limit, offset: query.offset, count },
+      return {
+        rows: rows.map(serializeEncounter),
+        meta: { limit: query.limit, offset: query.offset, count },
+      };
     };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'encounters', query);
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createEncounter(data) {
@@ -157,12 +188,13 @@ class ClinicalService {
         admission_reason: data.admission_reason,
       },
     });
+    if (this.cache) await this.cache.bumpVersion('encounters');
 
     return serializeEncounter(encounter);
   }
 
   async closeEncounter(id, data) {
-    const encounter = await this.getEncounter(id);
+    const encounter = await this.loadEncounter(id);
     if (encounter.status !== OPEN) {
       throw AppError.conflict('La atención ya está cerrada o auditada', 'ENCOUNTER_NOT_OPEN');
     }
@@ -192,12 +224,13 @@ class ClinicalService {
         status: 'closed',
       },
     });
+    await this.invalidateEncounter(id, true);
 
     return serializeEncounter(updated);
   }
 
   async auditEncounter(id) {
-    const encounter = await this.getEncounter(id);
+    const encounter = await this.loadEncounter(id);
     if (encounter.status !== 'closed') {
       throw AppError.conflict('Solo se pueden auditar atenciones cerradas', 'ENCOUNTER_NOT_CLOSED');
     }
@@ -206,17 +239,27 @@ class ClinicalService {
       where: { id: Number(id) },
       data: { status: 'audited' },
     });
+    await this.invalidateEncounter(id, true);
 
     return serializeEncounter(updated);
   }
 
   async listDiagnoses(encounterId) {
     await this.getEncounter(encounterId);
-    const rows = await this.prisma.encounterDiagnosis.findMany({
-      where: { encounter_id: Number(encounterId) },
-      orderBy: { id: 'asc' },
-    });
-    return rows.map(serializeDiagnosis);
+    const fetch = async () => {
+      const rows = await this.prisma.encounterDiagnosis.findMany({
+        where: { encounter_id: Number(encounterId) },
+        orderBy: { id: 'asc' },
+      });
+      return rows.map(serializeDiagnosis);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildVersionedCacheKey(
+      this.cache,
+      'encounters',
+      `${Number(encounterId)}:diagnoses`,
+    );
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createDiagnosis(data) {
@@ -250,16 +293,28 @@ class ClinicalService {
         diagnosed_by: diagnosedBy,
       },
     });
+    if (this.cache) {
+      await this.cache.bumpVersion(`encounters:${encounterId}:diagnoses`);
+    }
     return serializeDiagnosis(diagnosis);
   }
 
   async listEvolutions(encounterId) {
     await this.getEncounter(encounterId);
-    const rows = await this.prisma.medicalEvolution.findMany({
-      where: { encounter_id: Number(encounterId) },
-      orderBy: { evolution_date: 'asc' },
-    });
-    return rows.map(serializeEvolution);
+    const fetch = async () => {
+      const rows = await this.prisma.medicalEvolution.findMany({
+        where: { encounter_id: Number(encounterId) },
+        orderBy: { evolution_date: 'asc' },
+      });
+      return rows.map(serializeEvolution);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildVersionedCacheKey(
+      this.cache,
+      'encounters',
+      `${Number(encounterId)}:evolutions`,
+    );
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createEvolution(data) {
@@ -280,16 +335,30 @@ class ClinicalService {
         validated: data.validated ?? false,
       },
     });
+    if (this.cache) {
+      await this.cache.bumpVersion(`encounters:${encounterId}:evolutions`);
+    }
     return serializeEvolution(evolution);
   }
 
   async getDeathRecord(encounterId) {
     await this.getEncounter(encounterId);
-    const record = await this.prisma.deathRecord.findUnique({
-      where: { encounter_id: Number(encounterId) },
-    });
-    if (!record) throw AppError.notFound('Registro de defunción no encontrado', 'DEATH_RECORD_NOT_FOUND');
-    return serializeDeathRecord(record);
+    const fetch = async () => {
+      const record = await this.prisma.deathRecord.findUnique({
+        where: { encounter_id: Number(encounterId) },
+      });
+      if (!record) {
+        throw AppError.notFound('Registro de defunción no encontrado', 'DEATH_RECORD_NOT_FOUND');
+      }
+      return serializeDeathRecord(record);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildVersionedCacheKey(
+      this.cache,
+      'encounters',
+      `${Number(encounterId)}:death-record`,
+    );
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createDeathRecord(data) {
@@ -300,7 +369,7 @@ class ClinicalService {
       : null;
     const certifiedBy = Number(data.certified_by);
 
-    const encounter = await this.getEncounter(encounterId);
+    const encounter = await this.loadEncounter(encounterId);
     if (encounter.status === 'audited') {
       throw AppError.conflict('No se puede registrar una defunción en una atención auditada', 'ENCOUNTER_AUDITED');
     }
@@ -344,6 +413,7 @@ class ClinicalService {
         },
       }),
     ]);
+    await this.invalidateEncounter(encounterId, true);
 
     return serializeDeathRecord(record);
   }

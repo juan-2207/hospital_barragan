@@ -2,6 +2,8 @@
 
 const AppError = require('../../utils/AppError');
 const { toPlain } = require('../../utils/serializers');
+const env = require('../../config/env');
+const { buildListCacheKey } = require('../../config/cache');
 
 function toDate(value) {
   if (value === undefined || value === null) return null;
@@ -49,13 +51,19 @@ function serializeAssignment(instance) {
 }
 
 class FacilitiesService {
-  constructor({ prisma }) {
+  constructor({ prisma, cache }) {
     this.prisma = prisma;
+    this.cache = cache;
   }
 
   async listAreas() {
-    const rows = await this.prisma.hospitalArea.findMany({ orderBy: { id: 'asc' } });
-    return rows.map(serializeArea);
+    const fetch = async () => {
+      const rows = await this.prisma.hospitalArea.findMany({ orderBy: { id: 'asc' } });
+      return rows.map(serializeArea);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'hospital-areas', {});
+    return this.cache.wrap(key, env.cache.catalogTtlSeconds, fetch);
   }
 
   async createArea(data) {
@@ -69,28 +77,34 @@ class FacilitiesService {
         active: data.active ?? true,
       },
     });
+    if (this.cache) await this.cache.bumpVersion('hospital-areas');
     return serializeArea(area);
   }
 
   async listBeds(query) {
-    const where = {};
-    if (query.area_id) where.area_id = Number(query.area_id);
-    if (query.status) where.status = query.status;
+    const fetch = async () => {
+      const where = {};
+      if (query.area_id) where.area_id = Number(query.area_id);
+      if (query.status) where.status = query.status;
 
-    const [rows, count] = await Promise.all([
-      this.prisma.bed.findMany({
-        where,
-        take: query.limit,
-        skip: query.offset,
-        orderBy: { bed_number: 'asc' },
-      }),
-      this.prisma.bed.count({ where }),
-    ]);
+      const [rows, count] = await Promise.all([
+        this.prisma.bed.findMany({
+          where,
+          take: query.limit,
+          skip: query.offset,
+          orderBy: { bed_number: 'asc' },
+        }),
+        this.prisma.bed.count({ where }),
+      ]);
 
-    return {
-      rows: rows.map(serializeBed),
-      meta: { limit: query.limit, offset: query.offset, count },
+      return {
+        rows: rows.map(serializeBed),
+        meta: { limit: query.limit, offset: query.offset, count },
+      };
     };
+    if (!this.cache || !env.cache.bedsEnabled) return fetch();
+    const key = await buildListCacheKey(this.cache, 'beds', query);
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createBed(data) {
@@ -109,6 +123,7 @@ class FacilitiesService {
         observation: data.observation ?? null,
       },
     });
+    if (this.cache) await this.cache.bumpVersion('beds');
     return serializeBed(bed);
   }
 
@@ -121,14 +136,20 @@ class FacilitiesService {
       where: { id: bedId },
       data,
     });
+    if (this.cache) await this.cache.bumpVersion('beds');
     return serializeBed(updated);
   }
 
   async listAssignments() {
-    const rows = await this.prisma.bedAssignment.findMany({
-      orderBy: { assigned_at: 'desc' },
-    });
-    return rows.map(serializeAssignment);
+    const fetch = async () => {
+      const rows = await this.prisma.bedAssignment.findMany({
+        orderBy: { assigned_at: 'desc' },
+      });
+      return rows.map(serializeAssignment);
+    };
+    if (!this.cache || !env.cache.bedsEnabled) return fetch();
+    const key = await buildListCacheKey(this.cache, 'bed-assignments', {});
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async assignBed(data) {
@@ -166,6 +187,12 @@ class FacilitiesService {
         data: { status: 'occupied' },
       }),
     ]);
+    if (this.cache) {
+      await Promise.all([
+        this.cache.bumpVersion('beds'),
+        this.cache.bumpVersion('bed-assignments'),
+      ]);
+    }
 
     return serializeAssignment(assignment);
   }
@@ -192,6 +219,12 @@ class FacilitiesService {
         data: { status: 'available' },
       }),
     ]);
+    if (this.cache) {
+      await Promise.all([
+        this.cache.bumpVersion('beds'),
+        this.cache.bumpVersion('bed-assignments'),
+      ]);
+    }
 
     return serializeAssignment(updated);
   }

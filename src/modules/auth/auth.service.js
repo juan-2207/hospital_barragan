@@ -17,9 +17,10 @@ function escapeHtml(value) {
 }
 
 class AuthService {
-  constructor({ prisma, mailer }) {
+  constructor({ prisma, mailer, cache }) {
     this.prisma = prisma;
     this.mailer = mailer;
+    this.cache = cache;
   }
 
   findUserByEmail(email) {
@@ -62,6 +63,12 @@ class AuthService {
       },
       include: { role: true },
     });
+    if (this.cache) {
+      await Promise.all([
+        this.cache.bumpVersion('staff/users'),
+        this.cache.bumpVersion('doctors'),
+      ]);
+    }
 
     return toPublicProfile(user);
   }

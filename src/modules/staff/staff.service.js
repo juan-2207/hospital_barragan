@@ -3,6 +3,8 @@
 const AppError = require('../../utils/AppError');
 const { hashPassword } = require('../../utils/hash');
 const { toPlain } = require('../../utils/serializers');
+const env = require('../../config/env');
+const { buildListCacheKey } = require('../../config/cache');
 
 function serializeRole(instance) {
   const data = toPlain(instance);
@@ -40,13 +42,19 @@ function serializeDoctor(instance) {
 }
 
 class StaffService {
-  constructor({ prisma }) {
+  constructor({ prisma, cache }) {
     this.prisma = prisma;
+    this.cache = cache;
   }
 
   async listRoles() {
-    const rows = await this.prisma.role.findMany({ orderBy: { name: 'asc' } });
-    return rows.map(serializeRole);
+    const fetch = async () => {
+      const rows = await this.prisma.role.findMany({ orderBy: { name: 'asc' } });
+      return rows.map(serializeRole);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'roles', {});
+    return this.cache.wrap(key, env.cache.catalogTtlSeconds, fetch);
   }
 
   async createRole(data) {
@@ -59,12 +67,18 @@ class StaffService {
         description: data.description ?? null,
       },
     });
+    if (this.cache) await this.cache.bumpVersion('roles');
     return serializeRole(role);
   }
 
   async listUsers() {
-    const rows = await this.prisma.user.findMany({ orderBy: { id: 'desc' } });
-    return rows.map(serializeUser);
+    const fetch = async () => {
+      const rows = await this.prisma.user.findMany({ orderBy: { id: 'desc' } });
+      return rows.map(serializeUser);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'staff/users', {});
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createUser(data) {
@@ -100,12 +114,23 @@ class StaffService {
         active: data.active ?? true,
       },
     });
+    if (this.cache) {
+      await Promise.all([
+        this.cache.bumpVersion('staff/users'),
+        this.cache.bumpVersion('doctors'),
+      ]);
+    }
     return serializeUser(user);
   }
 
   async listDoctors() {
-    const rows = await this.prisma.doctor.findMany({ orderBy: { id: 'desc' } });
-    return rows.map(serializeDoctor);
+    const fetch = async () => {
+      const rows = await this.prisma.doctor.findMany({ orderBy: { id: 'desc' } });
+      return rows.map(serializeDoctor);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'doctors', {});
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createDoctor(data) {
@@ -133,6 +158,7 @@ class StaffService {
         active: data.active ?? true,
       },
     });
+    if (this.cache) await this.cache.bumpVersion('doctors');
     return serializeDoctor(doctor);
   }
 }

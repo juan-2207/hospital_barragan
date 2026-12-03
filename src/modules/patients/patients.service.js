@@ -2,6 +2,8 @@
 
 const AppError = require('../../utils/AppError');
 const { toPlain, fullName } = require('../../utils/serializers');
+const env = require('../../config/env');
+const { buildListCacheKey, buildVersionedCacheKey } = require('../../config/cache');
 
 function toDate(value) {
   if (value === undefined || value === null) return null;
@@ -60,28 +62,40 @@ function serializePathology(instance) {
 }
 
 class PatientService {
-  constructor({ prisma }) {
+  constructor({ prisma, cache }) {
     this.prisma = prisma;
+    this.cache = cache;
   }
 
-  async listPatients({ limit, offset }) {
-    const [rows, count] = await Promise.all([
-      this.prisma.patient.findMany({
-        take: limit,
-        skip: offset,
-        orderBy: { id: 'desc' },
-      }),
-      this.prisma.patient.count(),
-    ]);
-    return { rows: rows.map(serializePatient), meta: { limit, offset, count } };
+  async listPatients(query) {
+    const fetch = async () => {
+      const { limit, offset } = query;
+      const [rows, count] = await Promise.all([
+        this.prisma.patient.findMany({
+          take: limit,
+          skip: offset,
+          orderBy: { id: 'desc' },
+        }),
+        this.prisma.patient.count(),
+      ]);
+      return { rows: rows.map(serializePatient), meta: { limit, offset, count } };
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'patients', query);
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async getPatient(id) {
-    const patient = await this.prisma.patient.findUnique({
-      where: { id: Number(id) },
-    });
-    if (!patient) throw AppError.notFound('Paciente no encontrado', 'PATIENT_NOT_FOUND');
-    return serializePatient(patient);
+    const fetch = async () => {
+      const patient = await this.prisma.patient.findUnique({
+        where: { id: Number(id) },
+      });
+      if (!patient) throw AppError.notFound('Paciente no encontrado', 'PATIENT_NOT_FOUND');
+      return serializePatient(patient);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildVersionedCacheKey(this.cache, 'patients', Number(id));
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createPatient(data) {
@@ -107,30 +121,42 @@ class PatientService {
         residence_municipality: data.residence_municipality ?? null,
       },
     });
+    if (this.cache) {
+      await Promise.all([
+        this.cache.bumpVersion('patients'),
+        this.cache.bumpVersion(`patients:${patient.id}`),
+      ]);
+    }
     return serializePatient(patient);
   }
 
-  async listMedicalRecords({ limit, offset }) {
-    const [rows, count] = await Promise.all([
-      this.prisma.medicalRecord.findMany({
-        include: {
-          patient: {
-            select: {
-              id: true,
-              first_name: true,
-              middle_name: true,
-              last_name: true,
-              second_last_name: true,
+  async listMedicalRecords(query) {
+    const fetch = async () => {
+      const { limit, offset } = query;
+      const [rows, count] = await Promise.all([
+        this.prisma.medicalRecord.findMany({
+          include: {
+            patient: {
+              select: {
+                id: true,
+                first_name: true,
+                middle_name: true,
+                last_name: true,
+                second_last_name: true,
+              },
             },
           },
-        },
-        take: limit,
-        skip: offset,
-        orderBy: { id: 'desc' },
-      }),
-      this.prisma.medicalRecord.count(),
-    ]);
-    return { rows: rows.map(serializeMedicalRecord), meta: { limit, offset, count } };
+          take: limit,
+          skip: offset,
+          orderBy: { id: 'desc' },
+        }),
+        this.prisma.medicalRecord.count(),
+      ]);
+      return { rows: rows.map(serializeMedicalRecord), meta: { limit, offset, count } };
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'medical-records', query);
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async createMedicalRecord(data) {
@@ -169,19 +195,26 @@ class PatientService {
         },
       },
     });
+    if (this.cache) await this.cache.bumpVersion('medical-records');
     return serializeMedicalRecord(record);
   }
 
-  async listPathologies({ limit, offset }) {
-    const [rows, count] = await Promise.all([
-      this.prisma.clinicalPathology.findMany({
-        take: limit,
-        skip: offset,
-        orderBy: { code: 'asc' },
-      }),
-      this.prisma.clinicalPathology.count(),
-    ]);
-    return { rows: rows.map(serializePathology), meta: { limit, offset, count } };
+  async listPathologies(query) {
+    const fetch = async () => {
+      const { limit, offset } = query;
+      const [rows, count] = await Promise.all([
+        this.prisma.clinicalPathology.findMany({
+          take: limit,
+          skip: offset,
+          orderBy: { code: 'asc' },
+        }),
+        this.prisma.clinicalPathology.count(),
+      ]);
+      return { rows: rows.map(serializePathology), meta: { limit, offset, count } };
+    };
+    if (!this.cache) return fetch();
+    const key = await buildListCacheKey(this.cache, 'clinical-pathologies', query);
+    return this.cache.wrap(key, env.cache.catalogTtlSeconds, fetch);
   }
 
   async createPathology(data) {
@@ -200,6 +233,7 @@ class PatientService {
         active: data.active ?? true,
       },
     });
+    if (this.cache) await this.cache.bumpVersion('clinical-pathologies');
     return serializePathology(pathology);
   }
 }

@@ -3,6 +3,8 @@
 const AppError = require('../../utils/AppError');
 const { hashPassword } = require('../../utils/hash');
 const { toPublicProfile } = require('../../utils/serializers');
+const env = require('../../config/env');
+const { buildVersionedCacheKey } = require('../../config/cache');
 
 const EDITABLE_FIELDS = new Set([
   'first_name',
@@ -16,8 +18,9 @@ const EDITABLE_FIELDS = new Set([
 ]);
 
 class ProfileService {
-  constructor({ prisma }) {
+  constructor({ prisma, cache }) {
     this.prisma = prisma;
+    this.cache = cache;
   }
 
   findById(id) {
@@ -32,11 +35,16 @@ class ProfileService {
   }
 
   async getProfile(userId) {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw AppError.notFound('Usuario no encontrado', 'USER_NOT_FOUND');
-    }
-    return toPublicProfile(user);
+    const fetch = async () => {
+      const user = await this.findById(userId);
+      if (!user) {
+        throw AppError.notFound('Usuario no encontrado', 'USER_NOT_FOUND');
+      }
+      return toPublicProfile(user);
+    };
+    if (!this.cache) return fetch();
+    const key = await buildVersionedCacheKey(this.cache, 'profile', Number(userId));
+    return this.cache.wrap(key, env.cache.defaultTtlSeconds, fetch);
   }
 
   async updateProfile(userId, changes) {
@@ -84,6 +92,14 @@ class ProfileService {
       data: update,
       include: { role: true },
     });
+
+    if (this.cache) {
+      await Promise.all([
+        this.cache.bumpVersion(`profile:${current.id}`),
+        this.cache.bumpVersion('staff/users'),
+        this.cache.bumpVersion('doctors'),
+      ]);
+    }
 
     return toPublicProfile(updated);
   }
