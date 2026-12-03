@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "admin@hospital.com",
+      "password": "ClaveIncorrecta999!"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 401 INVALID_CREDENTIALS', function () {
+        pm.response.to.have.status(401);
+        const body = pm.response.json();
+        pm.expect(body.success).to.eql(false);
+        pm.expect(body.code).to.eql('INVALID_CREDENTIALS');
+      });
+    language: text/javascript
+order: 3000

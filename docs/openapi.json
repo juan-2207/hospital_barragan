@@ -1,0 +1,2530 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Hospital Registry API",
+    "version": "1.0.0",
+    "description": "API de registro hospitalario sobre el modelo de roles, usuarios, médicos, pacientes, historias médicas, atenciones, diagnósticos, evoluciones, defunciones, áreas y camas."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "development"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Autenticación y recuperación de contraseña"
+    },
+    {
+      "name": "Profile",
+      "description": "Perfil del usuario autenticado"
+    },
+    {
+      "name": "Patients",
+      "description": "Pacientes, historias médicas y patologías clínicas"
+    },
+    {
+      "name": "Clinical",
+      "description": "Atenciones, diagnósticos, evoluciones y defunciones"
+    },
+    {
+      "name": "Facilities",
+      "description": "Áreas hospitalarias, camas y asignaciones"
+    },
+    {
+      "name": "Staff",
+      "description": "Roles, usuarios del personal y médicos"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Profile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "email",
+          "nombre",
+          "apellido",
+          "rol"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "user@hospital.com"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Ana"
+          },
+          "apellido": {
+            "type": "string",
+            "example": "Torres"
+          },
+          "rol": {
+            "type": "string",
+            "example": "Physician"
+          }
+        }
+      },
+      "ProfileUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "example": "Ana"
+          },
+          "middle_name": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "last_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "example": "Torres"
+          },
+          "second_last_name": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "nombre": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "example": "Ana"
+          },
+          "apellido": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "example": "Torres"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "nuevo@hospital.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "example": "NuevaClave123!"
+          }
+        },
+        "description": "No se permite enviar rol, id ni otros campos privados."
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "success",
+          "message"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "code": {
+            "type": "string",
+            "example": "VALIDATION_ERROR"
+          },
+          "message": {
+            "type": "string",
+            "example": "Mensaje de error"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "token",
+              "user"
+            ],
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "user": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            }
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "ForgotPasswordResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "email"
+            ],
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              }
+            }
+          }
+        }
+      },
+      "Encounter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "medical_record_id": {
+            "type": "integer"
+          },
+          "attending_doctor_id": {
+            "type": "integer"
+          },
+          "registered_by": {
+            "type": "integer"
+          },
+          "previous_encounter_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "admission_origin": {
+            "type": "string",
+            "enum": [
+              "emergency",
+              "consultation"
+            ]
+          },
+          "care_type": {
+            "type": "string",
+            "enum": [
+              "hospitalization",
+              "outpatient_consultation"
+            ]
+          },
+          "triage_level": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "audited"
+            ]
+          },
+          "admission_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "discharge_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "admission_reason": {
+            "type": "string"
+          },
+          "discharge_status": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "medical_discharge",
+              "deceased",
+              "transfer",
+              "requested_discharge"
+            ]
+          },
+          "discharged_by": {
+            "type": "integer",
+            "nullable": true
+          },
+          "transfer_destination": {
+            "type": "string",
+            "nullable": true
+          },
+          "general_observations": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Diagnosis": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "encounter_id": {
+            "type": "integer"
+          },
+          "pathology_id": {
+            "type": "integer"
+          },
+          "diagnosis_type": {
+            "type": "string",
+            "enum": [
+              "admission",
+              "principal",
+              "secondary",
+              "discharge"
+            ]
+          },
+          "diagnosed_by": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Evolution": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "encounter_id": {
+            "type": "integer"
+          },
+          "doctor_id": {
+            "type": "integer"
+          },
+          "evolution_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "symptoms_notes": {
+            "type": "string"
+          },
+          "signature_hash": {
+            "type": "string",
+            "nullable": true
+          },
+          "signed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "validated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeathRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "encounter_id": {
+            "type": "integer"
+          },
+          "death_datetime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "basic_cause_pathology_id": {
+            "type": "integer"
+          },
+          "immediate_cause_pathology_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "certificate_number": {
+            "type": "string"
+          },
+          "certified_by": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HospitalArea": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "area_type": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Bed": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "bed_number": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "occupied",
+              "maintenance",
+              "disinfection"
+            ]
+          },
+          "observation": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "BedAssignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "encounter_id": {
+            "type": "integer"
+          },
+          "bed_id": {
+            "type": "integer"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "released_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "example": "Administrator"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "StaffUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "national_id": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "middle_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "second_last_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "nullable": true
+          },
+          "role_id": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Doctor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "specialty": {
+            "type": "string"
+          },
+          "license_number": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Registra un usuario con el rol por defecto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "national_id",
+                  "first_name",
+                  "last_name",
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "national_id": {
+                    "type": "string",
+                    "example": "1010101010"
+                  },
+                  "first_name": {
+                    "type": "string"
+                  },
+                  "middle_name": {
+                    "type": "string"
+                  },
+                  "last_name": {
+                    "type": "string"
+                  },
+                  "second_last_name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Profile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email ya registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Inicia sesión y devuelve un JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales incorrectas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Genera una contraseña temporal y la envía por correo",
+        "description": "Busca el email en usuarios, genera una contraseña segura, la encripta con bcrypt, actualiza el usuario y envía la contraseña temporal con nodemailer.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contraseña temporal enviada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgotPasswordResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Email con formato inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El correo no está registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "success": false,
+                  "code": "EMAIL_NOT_FOUND",
+                  "message": "El correo \"noexiste@hospital.com\" no está registrado"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falló el envío del correo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/encounters": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Lista atenciones médicas con filtros opcionales",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "closed",
+                "audited"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "care_type",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hospitalization",
+                "outpatient_consultation"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "medical_record_id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de atenciones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Encounter"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Crea una atención (emergencia o consulta, con posible self-reference)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "medical_record_id",
+                  "attending_doctor_id",
+                  "registered_by",
+                  "admission_origin",
+                  "care_type",
+                  "admission_date",
+                  "admission_reason"
+                ],
+                "properties": {
+                  "medical_record_id": {
+                    "type": "integer"
+                  },
+                  "attending_doctor_id": {
+                    "type": "integer"
+                  },
+                  "registered_by": {
+                    "type": "integer"
+                  },
+                  "previous_encounter_id": {
+                    "type": "integer"
+                  },
+                  "admission_origin": {
+                    "type": "string",
+                    "enum": [
+                      "emergency",
+                      "consultation"
+                    ]
+                  },
+                  "care_type": {
+                    "type": "string",
+                    "enum": [
+                      "hospitalization",
+                      "outpatient_consultation"
+                    ]
+                  },
+                  "triage_level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "admission_date": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "admission_reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Atención creada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Encounter"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "404": {
+            "description": "Historia médica",
+            "médico o atención previa no encontrada": null
+          }
+        }
+      }
+    },
+    "/api/encounters/{id}": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Obtiene una atención por id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Atención encontrada"
+          },
+          "404": {
+            "description": "Atención no encontrada"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Cierra una atención registrando el egreso",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "discharge_status",
+                  "discharged_by"
+                ],
+                "properties": {
+                  "discharge_date": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "discharge_status": {
+                    "type": "string",
+                    "enum": [
+                      "medical_discharge",
+                      "deceased",
+                      "transfer",
+                      "requested_discharge"
+                    ]
+                  },
+                  "discharged_by": {
+                    "type": "integer"
+                  },
+                  "transfer_destination": {
+                    "type": "string"
+                  },
+                  "general_observations": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Atención cerrada"
+          },
+          "409": {
+            "description": "La atención ya está cerrada o auditada"
+          }
+        }
+      }
+    },
+    "/api/encounters/{id}/audit": {
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Marca una atención cerrada como auditada",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Atención auditada"
+          },
+          "409": {
+            "description": "La atención no está cerrada"
+          }
+        }
+      }
+    },
+    "/api/encounters/{id}/diagnoses": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Lista diagnósticos de una atención",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagnósticos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Diagnosis"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Registra un diagnóstico (admisión, principal, secundaria o egreso)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pathology_id",
+                  "diagnosis_type",
+                  "diagnosed_by"
+                ],
+                "properties": {
+                  "pathology_id": {
+                    "type": "integer"
+                  },
+                  "diagnosis_type": {
+                    "type": "string",
+                    "enum": [
+                      "admission",
+                      "principal",
+                      "secondary",
+                      "discharge"
+                    ]
+                  },
+                  "diagnosed_by": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Diagnóstico registrado"
+          },
+          "409": {
+            "description": "Diagnóstico duplicado"
+          }
+        }
+      }
+    },
+    "/api/encounters/{id}/evolutions": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Lista evoluciones médicas de una atención",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evoluciones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Evolution"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Registra una evolución médica",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctor_id",
+                  "evolution_date",
+                  "symptoms_notes"
+                ],
+                "properties": {
+                  "doctor_id": {
+                    "type": "integer"
+                  },
+                  "evolution_date": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "symptoms_notes": {
+                    "type": "string"
+                  },
+                  "signature_hash": {
+                    "type": "string"
+                  },
+                  "signed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "validated": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Evolución registrada"
+          }
+        }
+      }
+    },
+    "/api/encounters/{id}/death-record": {
+      "get": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Obtiene el registro de defunción de una atención",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registro de defunción",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeathRecord"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clinical"
+        ],
+        "summary": "Crea un registro de defunción y cierra la atención como deceased",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "death_datetime",
+                  "basic_cause_pathology_id",
+                  "certificate_number",
+                  "certified_by"
+                ],
+                "properties": {
+                  "death_datetime": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "basic_cause_pathology_id": {
+                    "type": "integer"
+                  },
+                  "immediate_cause_pathology_id": {
+                    "type": "integer"
+                  },
+                  "certificate_number": {
+                    "type": "string"
+                  },
+                  "certified_by": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registro de defunción creado"
+          },
+          "409": {
+            "description": "La atención ya tiene un registro de defunción"
+          }
+        }
+      }
+    },
+    "/api/hospital-areas": {
+      "get": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Lista áreas hospitalarias",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Áreas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HospitalArea"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Crea un área hospitalaria",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "area_type"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "area_type": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Área creada"
+          },
+          "409": {
+            "description": "El nombre ya está en uso"
+          }
+        }
+      }
+    },
+    "/api/beds": {
+      "get": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Lista camas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "area_id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "available",
+                "occupied",
+                "maintenance",
+                "disinfection"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Camas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Bed"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Crea una cama",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bed_number",
+                  "area_id"
+                ],
+                "properties": {
+                  "bed_number": {
+                    "type": "string"
+                  },
+                  "area_id": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "occupied",
+                      "maintenance",
+                      "disinfection"
+                    ]
+                  },
+                  "observation": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cama creada"
+          },
+          "404": {
+            "description": "Área no encontrada"
+          },
+          "409": {
+            "description": "Número de cama duplicado"
+          }
+        }
+      }
+    },
+    "/api/beds/{id}": {
+      "patch": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Actualiza el estado o la observación de una cama",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "occupied",
+                      "maintenance",
+                      "disinfection"
+                    ]
+                  },
+                  "observation": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cama actualizada"
+          },
+          "404": {
+            "description": "Cama no encontrada"
+          }
+        }
+      }
+    },
+    "/api/bed-assignments": {
+      "get": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Lista asignaciones de camas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asignaciones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BedAssignment"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Asigna una cama a una atención y la marca como ocupada",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "encounter_id",
+                  "bed_id"
+                ],
+                "properties": {
+                  "encounter_id": {
+                    "type": "integer"
+                  },
+                  "bed_id": {
+                    "type": "integer"
+                  },
+                  "assigned_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cama asignada"
+          },
+          "409": {
+            "description": "La cama ya tiene una asignación activa"
+          }
+        }
+      }
+    },
+    "/api/bed-assignments/{id}/release": {
+      "patch": {
+        "tags": [
+          "Facilities"
+        ],
+        "summary": "Libera una cama asignada",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "released_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cama liberada"
+          },
+          "409": {
+            "description": "La asignación ya fue liberada"
+          }
+        }
+      }
+    },
+    "/api/patients": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Lista pacientes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de pacientes"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Crea un paciente",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "national_id",
+                  "first_name",
+                  "last_name",
+                  "gender"
+                ],
+                "properties": {
+                  "national_id": {
+                    "type": "string"
+                  },
+                  "is_temporary_id": {
+                    "type": "boolean"
+                  },
+                  "first_name": {
+                    "type": "string"
+                  },
+                  "middle_name": {
+                    "type": "string"
+                  },
+                  "last_name": {
+                    "type": "string"
+                  },
+                  "second_last_name": {
+                    "type": "string"
+                  },
+                  "birth_date": {
+                    "type": "string",
+                    "example": "1990-05-20"
+                  },
+                  "gender": {
+                    "type": "string",
+                    "enum": [
+                      "female",
+                      "male",
+                      "other"
+                    ]
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "residence_municipality": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Paciente creado"
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "409": {
+            "description": "Identificación duplicada"
+          }
+        }
+      }
+    },
+    "/api/patients/{id}": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Obtiene un paciente por id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paciente encontrado"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "404": {
+            "description": "Paciente no encontrado"
+          }
+        }
+      }
+    },
+    "/api/medical-records": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Lista historias médicas (una por paciente)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historias médicas"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Crea la historia médica de un paciente",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "patient_id"
+                ],
+                "properties": {
+                  "patient_id": {
+                    "type": "integer"
+                  },
+                  "blood_type": {
+                    "type": "string"
+                  },
+                  "allergies": {
+                    "type": "string"
+                  },
+                  "medical_history": {
+                    "type": "string"
+                  },
+                  "opened_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Historia médica creada"
+          },
+          "409": {
+            "description": "El paciente ya tiene una historia médica"
+          }
+        }
+      }
+    },
+    "/api/clinical-pathologies": {
+      "get": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Lista patologías clínicas (CIE-10)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Patologías"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Patients"
+        ],
+        "summary": "Crea una patología clínica",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "pathology_description"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "pathology_description": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Patología creada"
+          }
+        }
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Obtiene el perfil del usuario autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil del usuario en sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o expirado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuario no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile_update": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Actualiza el perfil del usuario autenticado",
+        "description": "Permite actualizar nombre, apellido, email y contraseña. El rol y otros campos privados están explícitamente prohibidos (el esquema es strict).\n",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos o intento de modificar el rol",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o expirado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email ya en uso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Actualización parcial del perfil del usuario autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos o intento de modificar el rol",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido o expirado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "Lista roles del sistema",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Role"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "Crea un rol",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Rol creado"
+          },
+          "409": {
+            "description": "El rol ya existe"
+          }
+        }
+      }
+    },
+    "/api/staff/users": {
+      "get": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "Lista usuarios del personal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuarios (sin contraseña)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffUser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "Crea un usuario del personal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "national_id",
+                  "first_name",
+                  "last_name",
+                  "password",
+                  "role_id"
+                ],
+                "properties": {
+                  "national_id": {
+                    "type": "string"
+                  },
+                  "first_name": {
+                    "type": "string"
+                  },
+                  "middle_name": {
+                    "type": "string"
+                  },
+                  "last_name": {
+                    "type": "string"
+                  },
+                  "second_last_name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8
+                  },
+                  "role_id": {
+                    "type": "integer"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado"
+          },
+          "404": {
+            "description": "Rol no encontrado"
+          },
+          "409": {
+            "description": "Identificación o email duplicado"
+          }
+        }
+      }
+    },
+    "/api/doctors": {
+      "get": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "Lista médicos",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Médicos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Doctor"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Staff"
+        ],
+        "summary": "Registra un médico asociado 1:1 a un usuario",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "user_id",
+                  "specialty",
+                  "license_number"
+                ],
+                "properties": {
+                  "user_id": {
+                    "type": "integer"
+                  },
+                  "specialty": {
+                    "type": "string"
+                  },
+                  "license_number": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Médico registrado"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          },
+          "409": {
+            "description": "Usuario o cédula ya registrada"
+          }
+        }
+      }
+    }
+  }
+}

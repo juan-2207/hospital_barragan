@@ -1,0 +1,6 @@
+$kind: collection
+description: Colección de pruebas para Hospital Registry API (Node.js + Express + Prisma + PostgreSQL/Neon).
+variables:
+  baseUrl: http://localhost:3000/api/v1
+  doctorToken: ""
+  adminToken: ""

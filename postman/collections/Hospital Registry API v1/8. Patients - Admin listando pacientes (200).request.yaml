@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/patients?limit=20&offset=0"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+queryParams:
+  limit: "20"
+  offset: "0"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK y arreglo de pacientes', function () {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data).to.be.an('array');
+      });
+    language: text/javascript
+order: 8000

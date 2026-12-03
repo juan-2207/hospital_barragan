@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PatientGender {
+  female
+  male
+  other
+
+  @@map("patient_gender_enum")
+}
+
+enum AdmissionOrigin {
+  emergency
+  consultation
+
+  @@map("admission_origin_enum")
+}
+
+enum CareType {
+  hospitalization
+  outpatient_consultation
+
+  @@map("care_type_enum")
+}
+
+enum EncounterStatus {
+  open
+  closed
+  audited
+
+  @@map("encounter_status_enum")
+}
+
+enum DischargeStatus {
+  medical_discharge
+  deceased
+  transfer
+  requested_discharge
+
+  @@map("discharge_status_enum")
+}
+
+enum BedStatus {
+  available
+  occupied
+  maintenance
+  disinfection
+
+  @@map("bed_status_enum")
+}
+
+enum DiagnosisType {
+  admission
+  principal
+  secondary
+  discharge
+
+  @@map("diagnosis_type_enum")
+}
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique @db.VarChar(50)
+  description String? @db.Text
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id               Int         @id @default(autoincrement())
+  national_id      String      @unique @db.VarChar(20)
+  first_name       String      @db.VarChar(50)
+  middle_name      String?     @db.VarChar(50)
+  last_name        String      @db.VarChar(50)
+  second_last_name String?     @db.VarChar(50)
+  email            String?     @unique @db.VarChar(100)
+  password_hash    String      @db.VarChar(255)
+  role_id          Int
+  active           Boolean     @default(true)
+  created_at       DateTime    @default(now()) @db.Timestamp(6)
+  role             Role        @relation(fields: [role_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  doctor           Doctor?
+  registered_encs  Encounter[] @relation("EncounterRegisteredBy")
+
+  @@map("users")
+}
+
+model Doctor {
+  id                     Int                  @id @default(autoincrement())
+  user_id                Int                  @unique
+  specialty              String               @db.VarChar(100)
+  license_number         String               @unique @db.VarChar(30)
+  active                 Boolean              @default(true)
+  user                   User                 @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  attended_encounters    Encounter[]          @relation("EncounterAttendingDoctor")
+  discharged_encounters  Encounter[]          @relation("EncounterDischargedBy")
+  diagnoses              EncounterDiagnosis[]
+  evolutions             MedicalEvolution[]
+  certified_death_record DeathRecord[]
+
+  @@map("doctors")
+}
+
+model Patient {
+  id                   Int           @id @default(autoincrement())
+  national_id          String        @unique @db.VarChar(20)
+  is_temporary_id      Boolean       @default(false)
+  first_name           String        @db.VarChar(50)
+  middle_name          String?       @db.VarChar(50)
+  last_name            String        @db.VarChar(50)
+  second_last_name     String?       @db.VarChar(50)
+  birth_date           DateTime?     @db.Date
+  gender               PatientGender
+  phone                String?       @db.VarChar(20)
+  address              String?       @db.VarChar(255)
+  residence_municipality String?     @db.VarChar(100)
+  created_at           DateTime      @default(now()) @db.Timestamp(6)
+  medical_record       MedicalRecord?
+
+  @@map("patients")
+}
+
+model MedicalRecord {
+  id              Int         @id @default(autoincrement())
+  patient_id      Int         @unique
+  blood_type      String?     @db.VarChar(5)
+  allergies       String?     @db.Text
+  medical_history String?     @db.Text
+  opened_at       DateTime    @default(now()) @db.Timestamp(6)
+  patient         Patient     @relation(fields: [patient_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  encounters      Encounter[]
+
+  @@map("medical_records")
+}
+
+model Encounter {
+  id                   Int                  @id @default(autoincrement())
+  medical_record_id    Int
+  attending_doctor_id  Int
+  registered_by        Int
+  previous_encounter_id Int?
+  admission_origin     AdmissionOrigin
+  care_type            CareType
+  triage_level         Int?                 @db.SmallInt
+  status               EncounterStatus      @default(open)
+  admission_date       DateTime             @db.Timestamp(6)
+  discharge_date       DateTime?            @db.Timestamp(6)
+  admission_reason     String               @db.Text
+  discharge_status     DischargeStatus?
+  discharged_by        Int?
+  transfer_destination String?              @db.VarChar(150)
+  general_observations String?              @db.Text
+  medical_record       MedicalRecord        @relation(fields: [medical_record_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  attending_doctor     Doctor               @relation("EncounterAttendingDoctor", fields: [attending_doctor_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  registrar            User                 @relation("EncounterRegisteredBy", fields: [registered_by], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  previous_encounter   Encounter?           @relation("EncounterFollowUp", fields: [previous_encounter_id], references: [id], onUpdate: Cascade, onDelete: SetNull)
+  follow_up_encounters Encounter[]          @relation("EncounterFollowUp")
+  discharger           Doctor?              @relation("EncounterDischargedBy", fields: [discharged_by], references: [id], onUpdate: Cascade, onDelete: SetNull)
+  bed_assignments      BedAssignment[]
+  diagnoses            EncounterDiagnosis[]
+  evolutions           MedicalEvolution[]
+  death_record         DeathRecord?
+
+  @@index([medical_record_id], map: "idx_encounters_record")
+  @@index([admission_date], map: "idx_encounters_admission")
+  @@index([status, care_type], map: "idx_encounters_status_care")
+  @@map("encounters")
+}
+
+model HospitalArea {
+  id        Int     @id @default(autoincrement())
+  name      String  @unique @db.VarChar(100)
+  area_type String  @db.VarChar(30)
+  active    Boolean @default(true)
+  beds      Bed[]
+
+  @@map("hospital_areas")
+}
+
+model Bed {
+  id          Int             @id @default(autoincrement())
+  bed_number  String          @unique @db.VarChar(20)
+  area_id     Int
+  status      BedStatus       @default(available)
+  observation String?         @db.VarChar(255)
+  area        HospitalArea    @relation(fields: [area_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  assignments BedAssignment[]
+
+  @@index([area_id, status], map: "idx_beds_area_status")
+  @@map("beds")
+}
+
+model BedAssignment {
+  id           Int       @id @default(autoincrement())
+  encounter_id Int
+  bed_id       Int
+  assigned_at  DateTime  @default(now()) @db.Timestamp(6)
+  released_at  DateTime? @db.Timestamp(6)
+  encounter    Encounter @relation(fields: [encounter_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  bed          Bed       @relation(fields: [bed_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@index([bed_id, released_at], map: "idx_assignments_bed_active")
+  @@map("bed_assignments")
+}
+
+model ClinicalPathology {
+  id                       Int                  @id @default(autoincrement())
+  code                     String               @unique @db.VarChar(10)
+  category                 String?              @db.VarChar(100)
+  pathology_description    String               @db.Text
+  active                   Boolean              @default(true)
+  diagnoses                EncounterDiagnosis[]
+  basic_cause_death_recs   DeathRecord[]        @relation("DeathBasicCause")
+  immediate_cause_death_recs DeathRecord[]      @relation("DeathImmediateCause")
+
+  @@map("clinical_pathologies")
+}
+
+model EncounterDiagnosis {
+  id              Int               @id @default(autoincrement())
+  encounter_id    Int
+  pathology_id    Int
+  diagnosis_type  DiagnosisType
+  diagnosed_by    Int
+  created_at      DateTime          @default(now()) @db.Timestamp(6)
+  encounter       Encounter         @relation(fields: [encounter_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  pathology       ClinicalPathology @relation(fields: [pathology_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  doctor          Doctor            @relation(fields: [diagnosed_by], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@unique([encounter_id, pathology_id, diagnosis_type], map: "uq_diagnosis")
+  @@map("encounter_diagnoses")
+}
+
+model MedicalEvolution {
+  id             Int       @id @default(autoincrement())
+  encounter_id   Int
+  doctor_id      Int
+  evolution_date DateTime  @db.Timestamp(6)
+  symptoms_notes String    @db.Text
+  signature_hash String?   @db.VarChar(255)
+  signed_at      DateTime? @db.Timestamp(6)
+  validated      Boolean   @default(false)
+  encounter      Encounter @relation(fields: [encounter_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  doctor         Doctor    @relation(fields: [doctor_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@index([encounter_id, evolution_date], map: "idx_evolutions_encounter_date")
+  @@map("medical_evolutions")
+}
+
+model DeathRecord {
+  id                           Int               @id @default(autoincrement())
+  encounter_id                 Int               @unique
+  death_datetime               DateTime          @db.Timestamp(6)
+  basic_cause_pathology_id     Int
+  immediate_cause_pathology_id Int?
+  certificate_number           String            @unique @db.VarChar(30)
+  certified_by                 Int
+  created_at                   DateTime          @default(now()) @db.Timestamp(6)
+  encounter                    Encounter         @relation(fields: [encounter_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  basic_cause                  ClinicalPathology @relation("DeathBasicCause", fields: [basic_cause_pathology_id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  immediate_cause              ClinicalPathology? @relation("DeathImmediateCause", fields: [immediate_cause_pathology_id], references: [id], onUpdate: Cascade, onDelete: SetNull)
+  certifier                    Doctor            @relation(fields: [certified_by], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@map("death_records")
+}

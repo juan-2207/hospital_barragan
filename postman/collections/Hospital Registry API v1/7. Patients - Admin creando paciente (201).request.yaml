@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{baseUrl}}/patients"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: |-
+    {
+      "national_id": "3000000099",
+      "is_temporary_id": false,
+      "first_name": "Lucía",
+      "last_name": "Mendoza",
+      "birth_date": "1992-08-15",
+      "gender": "female",
+      "phone": "555-0199",
+      "address": "Avenida Central 450",
+      "residence_municipality": "Bogotá"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 201 Created', function () {
+        pm.response.to.have.status(201);
+        const body = pm.response.json();
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.id).to.be.a('number');
+      });
+    language: text/javascript
+order: 7000
